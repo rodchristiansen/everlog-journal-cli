@@ -526,10 +526,26 @@ struct ExportCmd: ParsableCommand {
     @Flag(name: .long, help: "Include trashed entries.")
     var includeTrashed = false
 
-    @OptionGroup var dateFilter: DateFilter
+    // Not DateFilter: --to is already the output destination here.
+    @Option(name: .long, help: "Only include entries on or after this date (YYYY-MM-DD or ISO 8601).")
+    var since: String?
+
+    @Option(name: .long, help: "Only include entries on or before this date.")
+    var until: String?
+
+    @Option(name: .long, help: "Only include entries from this year.")
+    var year: Int?
+
+    /// The date bounds as `ZDATE` values. nil means unbounded on that side.
+    func dateRange() throws -> (Double?, Double?) {
+        if year != nil && (since != nil || until != nil) {
+            throw ValidationError("--year is mutually exclusive with --since / --until.")
+        }
+        return try DateFilter.cocoaRange(from: since, to: until, year: year)
+    }
 
     func run() throws {
-        let (fromDate, toDate) = try dateFilter.cocoaRange()
+        let (fromDate, toDate) = try dateRange()
         let db = try DB.open()
         defer { DB.close(db) }
         let entries = try DB.allEntries(db, journal: journal, includingTrashed: includeTrashed, from: fromDate, to: toDate)
