@@ -22,6 +22,10 @@ struct DateFilter: ParsableArguments {
         if year != nil && (from != nil || to != nil) {
             throw ValidationError("--year is mutually exclusive with --from / --to.")
         }
+        return try Self.cocoaRange(from: from, to: to, year: year)
+    }
+
+    static func cocoaRange(from: String?, to: String?, year: Int?) throws -> (Double?, Double?) {
         if let y = year {
             let text = String(format: "%04d", y)
             let lower = try parseDate("\(text)-01-01")
@@ -33,7 +37,7 @@ struct DateFilter: ParsableArguments {
         return (lower, upper)
     }
 
-    private func parseDate(_ s: String, endOfDayIfBare: Bool = false) throws -> Double {
+    private static func parseDate(_ s: String, endOfDayIfBare: Bool = false) throws -> Double {
         let trimmed = s.trimmingCharacters(in: .whitespaces)
         // Bare YYYY-MM-DD
         if trimmed.count == 10, trimmed.contains("-") {
@@ -50,7 +54,7 @@ struct DateFilter: ParsableArguments {
         return try iso8601(trimmed)
     }
 
-    private func iso8601(_ s: String) throws -> Double {
+    private static func iso8601(_ s: String) throws -> Double {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
         if let d = f.date(from: s) {

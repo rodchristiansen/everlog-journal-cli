@@ -104,4 +104,25 @@ final class StatsTests: XCTestCase {
         XCTAssertThrowsError(try DateFilter.parse(["--from", "2024-02-31"]).cocoaRange())
         XCTAssertThrowsError(try DateFilter.parse(["--year", "2024", "--from", "2024-01-01"]).cocoaRange())
     }
+
+    func testExportKeepsItsDestinationApartFromTheDates() throws {
+        let export = try ExportCmd.parse(["--to", "/tmp/out", "--since", "2024-01-01", "--until", "2024-01-02"])
+        XCTAssertEqual(export.to, "/tmp/out")
+        let (from, to) = try export.dateRange()
+        XCTAssertEqual(from, seconds("2024-01-01 00:00"))
+        XCTAssertEqual(try XCTUnwrap(to), seconds("2024-01-03 00:00"), accuracy: 0.01)
+
+        let (none, open) = try ExportCmd.parse(["--to", "/tmp/out"]).dateRange()
+        XCTAssertNil(none)
+        XCTAssertNil(open)
+        XCTAssertThrowsError(try ExportCmd.parse(["--to", "/tmp/out", "--year", "2024", "--until", "2024-01-02"]).dateRange())
+    }
+
+    /// Two options with one name on a command stop the whole program in a debug build.
+    func testEveryCommandParses() {
+        XCTAssertFalse(EverlogCLI.helpMessage(for: ExportCmd.self).isEmpty)
+        for command in EverlogCLI.configuration.subcommands {
+            XCTAssertFalse(EverlogCLI.helpMessage(for: command).isEmpty)
+        }
+    }
 }

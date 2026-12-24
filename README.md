@@ -31,7 +31,7 @@ Every subcommand accepts `--json` for machine-readable output.
 | **1. Read MVP** | journals · tags · show · search · read · on-this-day · random · `--json` everywhere | ✅ |
 | **2. Writes** | `new` (journal, title, date, tags, bookmark, stdin) · `append` · `attach` · `bookmark` · `place` · `weather` · `trash` — headless CoreData, no Shortcuts | ✅ |
 | **3. Image attachments** | `-i/--image` on `new`, `attach` for existing entries; blobs land in the AttachmentData store with thumbnails | ✅ |
-| **4. Statistics** | `everlog stats` — entries, words, days written, streaks, by journal or tag; `--from`, `--to` and `--year` on `stats`, `show`, `search` and `export` | ✅ |
+| **4. Statistics** | `everlog stats` — entries, words, days written, streaks, by journal or tag; `--from`, `--to` and `--year` on `stats`, `show` and `search`; `--since`, `--until` and `--year` on `export` | ✅ |
 | **5. Export** | `everlog export --format markdown`; JSON | ✅ |
 | **6. Distribution** | Homebrew tap, signed + notarized binary via Developer ID, GitHub Releases | ⬜ |
 | **7. Watch mode** | `everlog watch` — tail new entries as NDJSON | ✅ |
