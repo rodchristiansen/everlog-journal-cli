@@ -28,6 +28,7 @@ struct EverlogCLI: ParsableCommand {
             OnThisDay.self,
             Random.self,
             Watch.self,
+            Stats.self,
             New.self,
             Append.self,
             Attach.self,
