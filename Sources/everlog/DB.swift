@@ -257,7 +257,7 @@ extension DB {
         if let f = from { stmt.bind(fromIdx, f) }
         if let t = to { stmt.bind(toIdx, t) }
         stmt.bind(limitIdx, limit)
-        return collectEntries(stmt)
+        return try withTags(db, collectEntries(stmt))
     }
 
     static func search(
@@ -307,7 +307,7 @@ extension DB {
         if let f = from { stmt.bind(fromBind, f) }
         if let t = to { stmt.bind(toBind, t) }
         stmt.bind(limitBind, limit)
-        return collectEntries(stmt)
+        return try withTags(db, collectEntries(stmt))
     }
 
     static func readEntry(_ db: OpaquePointer, identifierPrefix: String) throws -> Entry? {
@@ -380,7 +380,7 @@ extension DB {
         ORDER BY e.ZDATE DESC
         """
         let stmt = try Statement(db, sql).bind(1, today)
-        return collectEntries(stmt)
+        return try withTags(db, collectEntries(stmt))
     }
 
     static func allEntries(
@@ -487,7 +487,7 @@ extension DB {
         let stmt = try Statement(db, sql)
         if let j = journal { stmt.bind(1, j) }
         guard stmt.step() else { return nil }
-        return Entry(
+        let entry = Entry(
             identifier: stmt.text(0) ?? "",
             date: cocoaToISO(stmt.double(1)),
             journal: stmt.text(2) ?? "",
@@ -498,6 +498,7 @@ extension DB {
             location: nil,
             bookmarked: false
         )
+        return try withTags(db, [entry]).first
     }
 
     // MARK: - helpers
@@ -518,6 +519,45 @@ extension DB {
             ))
         }
         return out
+    }
+
+    /// The same entries with their tags filled in, sorted by title. The list queries select
+    /// only the entry's own columns, so without this every listed entry reports no tags.
+    static func withTags(_ db: OpaquePointer, _ entries: [Entry]) throws -> [Entry] {
+        let ids = entries.map(\.identifier).filter { !$0.isEmpty }
+        guard !ids.isEmpty else { return entries }
+        let tj = try tagJoin(db)
+        var tagsByEntry: [String: [String]] = [:]
+        // SQLite caps the variables in one statement, so ask in batches.
+        for start in stride(from: 0, to: ids.count, by: 400) {
+            let batch = Array(ids[start..<min(start + 400, ids.count)])
+            let marks = (1...batch.count).map { "?\($0)" }.joined(separator: ", ")
+            let stmt = try Statement(db, """
+            SELECT e.ZIDENTIFIER, t.ZTITLE
+            FROM \(tj.table) j
+            JOIN ZTAG t ON t.Z_PK = j.\(tj.tag)
+            JOIN ZENTRY e ON e.Z_PK = j.\(tj.entry)
+            WHERE e.ZIDENTIFIER IN (\(marks))
+            """)
+            for (i, id) in batch.enumerated() { stmt.bind(Int32(i + 1), id) }
+            while stmt.step() {
+                guard let id = stmt.text(0), let tag = stmt.text(1) else { continue }
+                tagsByEntry[id, default: []].append(tag)
+            }
+        }
+        return entries.map { e in
+            Entry(
+                identifier: e.identifier,
+                date: e.date,
+                journal: e.journal,
+                wordcount: e.wordcount,
+                preview: e.preview,
+                text: e.text,
+                tags: (tagsByEntry[e.identifier] ?? []).sorted(),
+                location: e.location,
+                bookmarked: e.bookmarked
+            )
+        }
     }
 
     // MARK: - Watch support
